@@ -42,3 +42,13 @@ Anticheat.ClimbRise = 5.0
 Anticheat.ClimbSlope = 3.0
 # Minimum time between terrain queries, including jump packets; clamped to >=100ms.
 Anticheat.TerrainIntervalMs = 250
+
+# Module-owned RBAC defaults: 0 player, 1 moderator, 2 GM, 3 administrator,
+# 4 explicit grants only. Account grants/denials use .rbac and local permission files.
+Anticheat.RBAC.Root = 3
+Anticheat.RBAC.Status = 3
+Anticheat.RBAC.Player = 3
+Anticheat.RBAC.History = 3
+Anticheat.RBAC.Top = 3
+Anticheat.RBAC.Alerts = 3
+Anticheat.RBAC.Clear = 3

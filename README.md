@@ -83,7 +83,7 @@ removes the feature; retained reports remain available in the character database
   measurements and thresholds are also saved with each report and displayed by
   `.anticheat history`. Older schemas continue saving basic reports with a warning.
 - Administrators can opt into live chat alerts for their current login session.
-  Delivery runs on the world thread and rechecks administrator security and RBAC.
+  Delivery runs on the world thread and rechecks the alerts permission.
   A shared queue holds at most 100 alerts, drops the oldest on overflow, expires
   entries after ten seconds and delivers at most five per second per subscriber.
   These limits affect chat only, not the existing report log/database path.
@@ -98,8 +98,7 @@ raises the speed ceiling; it is not a separate authorization validator.
 
 ## Commands
 
-Commands require administrator security and the existing `server info` RBAC
-permission. Console can run status, history and top; player/clear require a session.
+Commands use individual module-owned RBAC permissions with administrator defaults. Console can run status, history and top; player/clear require a session.
 
 | Command | Result |
 | --- | --- |
@@ -188,3 +187,17 @@ Inspired by the feature proposal in [SkyFire PR #1191](https://github.com/Projec
 by acidmanifesto (M'Dic). The standalone implementation replaces its embedded
 manager, calculations and punitive actions rather than copying them into the core.
 Licensed under GPL v3; see [LICENSE.md](LICENSE.md) and [COPYRIGHT.md](COPYRIGHT.md).
+
+## Command permissions
+
+Commands register their own RBAC IDs at runtime; no auth SQL is needed. Defaults are set by the `Anticheat.RBAC.*` options in this module's config. Each command can be granted or denied independently using the normal `.rbac account` commands. Overrides are saved in `mod-anticheat.permissions` under `ModuleRBAC.StatePath` (default: `module_rbac` beside worldserver.conf). Keep this directory writable by worldserver, private, and backed up. Use one state directory per worldserver process. `.reload rbac` reloads these files; changing the state directory requires a restart.
+
+- `10100`: `anticheat` (default security 3).
+- `10101`: `anticheat status` (default security 3).
+- `10102`: `anticheat player` (default security 3).
+- `10103`: `anticheat history` (default security 3).
+- `10104`: `anticheat top` (default security 3).
+- `10105`: `anticheat alerts` (default security 3).
+- `10106`: `anticheat clear` (default security 3).
+
+IDs ending in 90-93 are module default-role bundles. Revoking an account override returns the command to its configured default. Explicit denies override default roles. Console remains controlled by each command's existing console setting. Never reuse IDs for different commands.

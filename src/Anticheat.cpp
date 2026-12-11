@@ -2,6 +2,7 @@
 * This file is part of Project SkyFire https://www.projectskyfire.org.
 * See LICENSE.md file for Copyright information
 */
+#include "AnticheatRBAC.h"
 #include "MovementMonitor.h"
 #include "AlertQueue.h"
 #include "TraversalMonitor.h"
@@ -162,8 +163,7 @@ public:
             WorldSession* session = sWorld->FindSession(subscriber.first);
             if (!session || !session->GetPlayer() || !session->GetPlayer()->IsInWorld() ||
                 session->GetPlayer()->GetGUID() != subscriber.second ||
-                session->GetSecurity() < AccountTypes::SEC_ADMINISTRATOR ||
-                !session->HasPermission(rbac::RBAC_PERM_COMMAND_SERVER_INFO))
+                !session->HasPermission(AnticheatRBAC::ALERTS))
                 continue;
             ChatHandler handler(session);
             for (std::string const& message : batch)
@@ -177,6 +177,7 @@ public:
         std::string::size_type slash = path.find_last_of("/\\");
         path = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "anticheat.conf";
         bool loaded = sConfigMgr->LoadMore(path.c_str());
+        AnticheatRBAC::Register();
         Settings next;
         if (loaded)
             SkyFireAnticheat::ParsePositiveUint32(
@@ -506,26 +507,26 @@ public:
     std::vector<ChatCommand> GetCommands() const override
     {
         static std::vector<ChatCommand> commands = {
-            { "status", rbac::RBAC_PERM_COMMAND_SERVER_INFO, true, &Status, "" },
-            { "player", rbac::RBAC_PERM_COMMAND_SERVER_INFO, false, &Reports, "" },
-            { "history", rbac::RBAC_PERM_COMMAND_SERVER_INFO, true, &History, "" },
-            { "top", rbac::RBAC_PERM_COMMAND_SERVER_INFO, true, &Top, "" },
-            { "alerts", rbac::RBAC_PERM_COMMAND_SERVER_INFO, false, &SetAlerts, "" },
-            { "clear", rbac::RBAC_PERM_COMMAND_SERVER_INFO, false, &Clear, "" }
+            { "status", AnticheatRBAC::STATUS, true, &Status, "" },
+            { "player", AnticheatRBAC::PLAYER, false, &Reports, "" },
+            { "history", AnticheatRBAC::HISTORY, true, &History, "" },
+            { "top", AnticheatRBAC::TOP, true, &Top, "" },
+            { "alerts", AnticheatRBAC::ALERTS, false, &SetAlerts, "" },
+            { "clear", AnticheatRBAC::CLEAR, false, &Clear, "" }
         };
-        return { { "anticheat", rbac::RBAC_PERM_COMMAND_SERVER_INFO, true, NULL, "", commands } };
+        return { { "anticheat", AnticheatRBAC::ROOT, true, NULL, "", commands } };
     }
-    static bool Admin(ChatHandler* handler)
+    static bool Admin(ChatHandler* handler, uint32 permission)
     {
-        if (!handler->GetSession() || handler->GetSession()->GetSecurity() >= AccountTypes::SEC_ADMINISTRATOR)
+        if (!handler->GetSession() || handler->HasPermission(permission))
             return true;
-        handler->SendSysMessage("Anticheat commands require an administrator.");
+        handler->SendSysMessage("You do not have permission to use this anticheat command.");
         handler->SetSentErrorMessage(true);
         return false;
     }
     static bool Status(ChatHandler* handler, char const* /*args*/)
     {
-        if (!Admin(handler))
+        if (!Admin(handler, AnticheatRBAC::STATUS))
             return false;
         Settings options;
         uint32 tracked;
@@ -547,7 +548,7 @@ public:
     }
     static bool SetAlerts(ChatHandler* handler, char const* args)
     {
-        if (!Admin(handler) || !handler->GetSession() || !handler->GetSession()->GetPlayer())
+        if (!Admin(handler, AnticheatRBAC::ALERTS) || !handler->GetSession() || !handler->GetSession()->GetPlayer())
             return false;
         if (!args || (std::strcmp(args, "on") && std::strcmp(args, "off")))
         {
@@ -573,7 +574,7 @@ public:
     }
     static bool Top(ChatHandler* handler, char const* /*args*/)
     {
-        if (!Admin(handler))
+        if (!Admin(handler, AnticheatRBAC::TOP))
             return false;
         struct Row
         {
@@ -608,7 +609,7 @@ public:
     }
     static bool History(ChatHandler* handler, char const* args)
     {
-        if (!Admin(handler))
+        if (!Admin(handler, AnticheatRBAC::HISTORY))
             return false;
         // Strict numeric low GUID, no names or SQL fragments. Usable for offline players.
         uint32 guid = 0;
@@ -652,7 +653,7 @@ public:
     }
     static bool PlayerReport(ChatHandler* handler, bool clear)
     {
-        if (!Admin(handler) || !handler->GetSession())
+        if (!Admin(handler, clear ? AnticheatRBAC::CLEAR : AnticheatRBAC::PLAYER) || !handler->GetSession())
             return false;
         Player* player = handler->GetSession()->GetPlayer()->GetSelectedPlayer();
         if (!player)
